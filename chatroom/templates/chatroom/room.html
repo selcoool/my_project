@@ -1,0 +1,66 @@
+<h2>Phòng: {{ room_name }}</h2>
+<div id="chat-log" style="border:1px solid #ccc; height:300px; overflow:auto;"></div>
+<div id="typing-status" style="color:gray;"></div>
+
+<input id="username" placeholder="Tên bạn" />
+<input id="chat-message-input" type="text" placeholder="Nhập tin nhắn..." />
+<button id="chat-message-submit">Gửi</button>
+
+<script>
+const roomName = "{{ room_name }}";
+const chatSocket = new WebSocket(
+    'ws://' + window.location.host + '/ws/chat/' + roomName + '/'
+);
+
+const log = document.querySelector('#chat-log');
+const input = document.querySelector('#chat-message-input');
+const usernameInput = document.querySelector('#username');
+const typingStatus = document.querySelector('#typing-status');
+
+let typingTimeout;
+
+chatSocket.onmessage = function(e) {
+    const data = JSON.parse(e.data);
+    if (data.message) {
+        log.innerHTML += `<b>${data.username}:</b> ${data.message}<br>`;
+        log.scrollTop = log.scrollHeight;
+    }
+    if (data.typing_user) {
+        if (data.status === 'typing') {
+            typingStatus.innerText = `${data.typing_user} đang gõ...`;
+        } else {
+            typingStatus.innerText = '';
+        }
+    }
+};
+
+// gửi trạng thái typing
+input.addEventListener('input', () => {
+    chatSocket.send(JSON.stringify({
+        'status': 'typing',
+        'username': usernameInput.value
+    }));
+
+    clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(() => {
+        chatSocket.send(JSON.stringify({
+            'status': 'stop',
+            'username': usernameInput.value
+        }));
+    }, 1000); // 1s sau khi ngừng gõ sẽ gửi stop
+});
+
+document.querySelector('#chat-message-submit').onclick = function() {
+    chatSocket.send(JSON.stringify({
+        'message': input.value,
+        'username': usernameInput.value
+    }));
+    input.value = '';
+
+    chatSocket.send(JSON.stringify({
+        'status': 'stop',
+        'username': usernameInput.value
+    }));
+};
+</script>
+
